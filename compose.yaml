@@ -1,0 +1,21 @@
+services:
+  route-server:
+    build: .
+    restart: unless-stopped
+    environment:
+      DEMO_ROUTE: ${DEMO_ROUTE:-true}
+    # no `ports:`: the reverse proxy reaches the container on the internal network
+    expose:
+      - "8000"
+    volumes:
+      - data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  data:
