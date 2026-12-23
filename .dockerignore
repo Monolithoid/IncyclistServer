@@ -1,0 +1,4 @@
+*
+!requirements.txt
+!route_server/
+**/__pycache__
