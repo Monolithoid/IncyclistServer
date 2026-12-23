@@ -8,7 +8,8 @@ services:
     expose:
       - "8000"
     volumes:
-      - data:/data
+      # host folder if DATA_PATH is set (it must be writable by uid 10001), else a named volume
+      - ${DATA_PATH:-data}:/data
     read_only: true
     tmpfs:
       - /tmp
