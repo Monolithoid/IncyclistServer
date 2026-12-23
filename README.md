@@ -20,5 +20,9 @@ pytest
 of the `route-server` service (with Coolify: give the service a domain ending in that
 port). Then in Incyclist: Settings > Routes > add a route server, with that address.
 
+Data lives in a named volume. To keep it in a host folder instead, create the folder,
+give it to the container user (`chown 10001 <folder>`) and set `DATA_PATH` to its
+absolute path.
+
 Set `DEMO_ROUTE=false` to remove the demo loop. Any new `ports:` or `network_mode: host`
 must be declared in `.exposed-ports.allow` with its reason.
