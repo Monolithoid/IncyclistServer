@@ -4,7 +4,8 @@ services:
     restart: unless-stopped
     environment:
       DEMO_ROUTE: ${DEMO_ROUTE:-false}
-      SYNC_HOURS: ${SYNC_HOURS:-6}
+      SYNC_MINUTES: ${SYNC_MINUTES:-15}
+      GARMIN_API_KEY: ${GARMIN_API_KEY:-}
     # no `ports:`: the reverse proxy reaches the container on the internal network
     expose:
       - "8000"

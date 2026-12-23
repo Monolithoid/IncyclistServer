@@ -1,7 +1,8 @@
 # IncyclistServer
 
-Self-hosted route server for Incyclist, fed from Garmin Connect: your courses and your
-outdoor bike rides of the last 12 months, refreshed every `SYNC_HOURS` (default 6).
+Self-hosted route server for Incyclist, fed from Garmin Connect: your outdoor bike rides of
+the last 12 months. A ride shows up a few minutes after your watch or bike computer has
+synced it (checked every `SYNC_MINUTES`, default 15), next time Incyclist loads its routes.
 
 **Everything the server holds is public**: the API has no authentication, because
 Incyclist sends none.
@@ -28,15 +29,12 @@ A course or ride removed from Garmin is erased after two synchronisations have m
 
 ## Connect to Garmin
 
-Once deployed, open a terminal in the container and run:
+Create a key on [Garmin Connect](https://connect.garmin.com/app/settings/personalApiToken)
+(Garmin's official [Personal API](https://developer.garmin.com/gc-developer-program/personal/personal-api),
+for your own data) and set it as the secret `GARMIN_API_KEY` where you deploy. The key is
+valid for one year at most: renew it when Garmin emails you.
 
-```sh
-python -m route_server.login
-```
-
-It asks for your email, password and MFA code, and keeps only a token, in the data
-folder. Anyone who can read that folder can access your Garmin account. The connection
-uses an unofficial library, [python-garminconnect](https://github.com/cyberjunky/python-garminconnect).
+Courses saved in Garmin Connect are not available through this API.
 
 To try the server without Garmin, set `DEMO_ROUTE=true` (a made-up loop). Any new `ports:` or `network_mode: host`
 must be declared in `.exposed-ports.allow` with its reason.
