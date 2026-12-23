@@ -1,0 +1,15 @@
+# credentials and tokens
+.env
+.env.*
+!.env.example
+.garminconnect/
+garmin_tokens.json
+
+# personal GPS data
+data/
+*.gpx
+*.fit
+*.tcx
+
+__pycache__/
+.venv/
