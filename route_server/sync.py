@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from .garmin import connect, sync, token_file
+from .imports import import_gpx
 
 log = logging.getLogger(__name__)
 
@@ -64,6 +65,10 @@ def run_forever(store, data_dir, api_key, minutes):
     if not api_key:
         log.info("no GARMIN_API_KEY: nothing to synchronise")
     while True:
+        try:
+            import_gpx(store)
+        except Exception as error:
+            log.error("import could not run (%s)", type(error).__name__)
         try:
             run_once(store, data_dir, api_key, minutes)
         except Exception as error:  # e.g. disk full: keep the thread alive

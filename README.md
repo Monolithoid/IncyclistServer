@@ -34,7 +34,14 @@ Create a key on [Garmin Connect](https://connect.garmin.com/app/settings/persona
 for your own data) and set it as the secret `GARMIN_API_KEY` where you deploy. The key is
 valid for one year at most: renew it when Garmin emails you.
 
-Courses saved in Garmin Connect are not available through this API.
+Courses saved in Garmin Connect are not available through this API: see below.
+
+## Add a route by hand
+
+Put a GPX file in the `import` folder of the data folder. It shows up within a minute,
+named after the file, and goes away when you remove the file. These routes are public
+like the others. With `DATA_PATH`, that is `<DATA_PATH>/import/`; with the named volume:
+`docker cp "My route.gpx" <container>:/data/import/`.
 
 To try the server without Garmin, set `DEMO_ROUTE=true` (a made-up loop). Any new `ports:` or `network_mode: host`
 must be declared in `.exposed-ports.allow` with its reason.
