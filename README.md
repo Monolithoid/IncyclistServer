@@ -1,7 +1,7 @@
 # IncyclistServer
 
-Self-hosted route server for Incyclist, fed from Garmin Connect. Work in progress:
-for now it only serves a made-up demo loop.
+Self-hosted route server for Incyclist, fed from Garmin Connect: your courses and your
+outdoor bike rides of the last 12 months, refreshed every `SYNC_HOURS` (default 6).
 
 **Everything the server holds is public**: the API has no authentication, because
 Incyclist sends none.
@@ -24,5 +24,19 @@ Data lives in a named volume. To keep it in a host folder instead, create the fo
 give it to the container user (`chown 10001 <folder>`) and set `DATA_PATH` to its
 absolute path.
 
-Set `DEMO_ROUTE=false` to remove the demo loop. Any new `ports:` or `network_mode: host`
+A course or ride removed from Garmin is erased after two synchronisations have missed it.
+
+## Connect to Garmin
+
+Once deployed, open a terminal in the container and run:
+
+```sh
+python -m route_server.login
+```
+
+It asks for your email, password and MFA code, and keeps only a token, in the data
+folder. Anyone who can read that folder can access your Garmin account. The connection
+uses an unofficial library, [python-garminconnect](https://github.com/cyberjunky/python-garminconnect).
+
+To try the server without Garmin, set `DEMO_ROUTE=true` (a made-up loop). Any new `ports:` or `network_mode: host`
 must be declared in `.exposed-ports.allow` with its reason.

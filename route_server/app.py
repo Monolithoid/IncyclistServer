@@ -14,7 +14,8 @@ def create_app(store):
             if kind == "route":
                 return store.descriptions()
             return None
-        return store.get(path[1:])
+        route = store.get(path[1:])
+        return None if route is None or route.get("isDeleted") else route
 
     def app(environ, start_response):
         method = environ["REQUEST_METHOD"]

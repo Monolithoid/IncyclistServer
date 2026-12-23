@@ -2,7 +2,7 @@
 from math import asin, cos, radians, sin, sqrt
 
 EARTH_RADIUS_M = 6_371_000
-MIN_STEP_M = 1.0  # closer points are GPS noise and make slopes explode
+MIN_STEP_M = 5.0  # closer points are GPS noise, make slopes explode and bloat long rides
 
 
 def distance_m(a, b):
