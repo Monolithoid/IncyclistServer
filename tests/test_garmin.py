@@ -37,9 +37,9 @@ class FakeGarmin:
     def __init__(self):
         self.activities = [
             {"activityId": 2, "activityName": "Ride", "activityType": ROAD,
-             "startTimeLocal": "2026-05-01 10:00:00"},
-            {"activityId": 3, "activityType": {"typeKey": "indoor_cycling", "parentTypeId": 2}},
-            {"activityId": 4, "activityType": {"typeKey": "running", "parentTypeId": 1}},
+             "startTimeLocal": "2026-05-01 10:00:00", "favorite": True},
+            {"activityId": 3, "favorite": True, "activityType": {"typeKey": "indoor_cycling", "parentTypeId": 2}},
+            {"activityId": 4, "favorite": True, "activityType": {"typeKey": "running", "parentTypeId": 1}},
         ]
         self.downloads = []
 
@@ -53,8 +53,8 @@ class FakeGarmin:
         return zipped()
 
 
-def run(client, store):
-    sync(client, store, pause=lambda _: None)
+def run(client, store, at=1000.0):
+    sync(client, store, pause=lambda _: None, now=lambda: at)
 
 
 def ride(store, number=2):
@@ -90,7 +90,7 @@ def test_sync_adds_then_renames_then_removes(tmp_path):
     client.activities = []
     run(client, store)
     assert not store.get(ride(store)).get("isDeleted")  # one odd answer
-    run(client, store)
+    run(client, store, at=2000)
     assert "Ride" not in str(store.descriptions())
     assert "points" not in store.get(ride(store))  # the track is erased
 
@@ -174,3 +174,67 @@ def test_a_ride_that_is_not_a_favorite_is_ignored(tmp_path):
     run(client, store)
     assert store.ids() == []
     assert client.downloads == []
+
+
+def favorites(count):
+    return [{"activityId": number, "activityType": ROAD, "favorite": True,
+             "startTimeLocal": "2026-05-01"} for number in range(1, count + 1)]
+
+
+@pytest.mark.parametrize("flag", [None, "yes"])
+def test_nothing_is_published_without_an_explicit_favorite(tmp_path, flag):
+    client, store = FakeGarmin(), Store(tmp_path)
+    for activity in client.activities:
+        activity["favorite"] = flag
+    with pytest.raises(ValueError):
+        run(client, store)
+    assert store.ids() == []
+
+
+def test_missing_files_do_not_block_removals(tmp_path):
+    client, store = FakeGarmin(), Store(tmp_path)
+    client.activities = favorites(6)
+
+    def download(number):
+        if number > 3:
+            raise refusal(404)
+        return zipped()
+
+    client.download_activity = download
+    run(client, store)
+    client.activities = client.activities[1:]
+    for at in (2000, 3000):
+        run(client, store, at=at)
+    assert store.get(ride(store, 1))["isDeleted"]
+
+
+def test_a_broken_file_does_not_block_the_others_and_is_retried(tmp_path):
+    client, store = FakeGarmin(), Store(tmp_path)
+    client.activities = favorites(2)
+    broken = {1: zipped("1.gpx", b"<gpx><trkpt/></gpx>"), 2: zipped()}
+    client.download_activity = lambda number: client.downloads.append(number) or broken[number]
+    run(client, store)
+    assert store.ids() == [ride(store, 2)]
+    run(client, store, at=2000)
+    assert client.downloads == [1, 2]
+    broken[1] = zipped()
+    run(client, store, at=1000 + 25 * 3600)
+    assert len(store.ids()) == 2
+
+
+def test_most_rides_vanishing_is_believed_after_a_day_only(tmp_path):
+    client, store = FakeGarmin(), Store(tmp_path)
+    client.activities = favorites(8)
+    run(client, store)
+    client.activities = []
+    for at in (2000, 3000):
+        run(client, store, at=at)
+    assert not any(route.get("isDeleted") for route in store.descriptions())
+    run(client, store, at=2000 + 24 * 3600)
+    assert all(route["isDeleted"] for route in store.descriptions())
+
+
+def test_gpx_values_that_are_not_numbers_are_dropped():
+    content = (b'<gpx><trkpt lat="nan" lon="6"/><trkpt lat="45" lon="6">'
+               b"<ele>NaN</ele></trkpt></gpx>")
+    assert read_track(content) == [(45.0, 6.0, None)]

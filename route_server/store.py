@@ -29,7 +29,7 @@ def write_json(path, content):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False,
                                      encoding="utf-8", suffix=".tmp") as tmp:
-        json.dump(content, tmp)
+        json.dump(content, tmp, allow_nan=False)
     os.replace(tmp.name, path)  # a reader never sees half a file
 
 
