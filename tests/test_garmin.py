@@ -43,7 +43,9 @@ class FakeGarmin:
         ]
         self.downloads = []
 
-    def search_activities(self, start, limit):
+    def get(self, path, params):
+        assert params["favorite"] == 1
+        start = params["start"]
         return self.activities[start:start + 2]  # a short page is not the last one
 
     def download_activity(self, activity_id):
@@ -51,9 +53,8 @@ class FakeGarmin:
         return zipped()
 
 
-def run(client, store, hours=[0]):
-    hours[0] += 7  # far enough apart for each run to list the whole history
-    sync(client, store, pause=lambda _: None, now=lambda: hours[0] * 3600)
+def run(client, store):
+    sync(client, store, pause=lambda _: None)
 
 
 def ride(store, number=2):
@@ -102,7 +103,7 @@ def test_sync_adds_then_renames_then_removes(tmp_path):
 def test_unexpected_answer_deletes_nothing(tmp_path):
     client, store = FakeGarmin(), Store(tmp_path)
     run(client, store)
-    client.search_activities = lambda **_: None
+    client.get = lambda *_, **__: None
     with pytest.raises(ValueError):
         run(client, store)
     assert not store.get(ride(store)).get("isDeleted")
@@ -167,16 +168,9 @@ def test_backs_off_after_errors_and_waits_between_runs(tmp_path, caplog):
     assert "secret-response" not in caplog.text
 
 
-def test_between_full_syncs_only_the_newest_page_is_read(tmp_path):
-    client, store, pages = FakeGarmin(), Store(tmp_path), []
-    listing = client.search_activities
-    client.search_activities = lambda start, limit: pages.append(start) or listing(start, limit)
-
-    sync(client, store, pause=lambda _: None, now=lambda: 100_000)
-    assert pages == [0, 2, 3]
-    pages.clear()
-    client.activities = []
-    for minutes in (15, 30):
-        sync(client, store, pause=lambda _: None, now=lambda: 100_000 + minutes * 60)
-    assert pages == [0, 0]
-    assert not store.get(ride(store)).get("isDeleted")  # a single page proves nothing
+def test_a_ride_that_is_not_a_favorite_is_ignored(tmp_path):
+    client, store = FakeGarmin(), Store(tmp_path)
+    client.activities[0]["favorite"] = False
+    run(client, store)
+    assert store.ids() == []
+    assert client.downloads == []

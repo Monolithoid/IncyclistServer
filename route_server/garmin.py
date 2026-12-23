@@ -1,4 +1,4 @@
-"""Copy the outdoor bike rides from Garmin's official Personal API into the store."""
+"""Copy the favourite outdoor bike rides from Garmin's official Personal API into the store."""
 import hashlib
 import hmac
 import logging
@@ -17,10 +17,9 @@ from .store import read_json, write_json
 log = logging.getLogger(__name__)
 
 RIDE_PREFIX = "garmin-a"
-FULL_EVERY_S = 6 * 3600  # the whole history is listed this often, the newest page otherwise
 PAUSE_S = 1.0  # between downloads, to stay far from Garmin's rate limit
 PAGE_SIZE = 99
-MAX_PAGES = 500
+MAX_PAGES = 100
 CYCLING_TYPE_ID = 2
 MAX_FAILURES_IN_A_ROW = 3
 NOT_OUTDOORS = {"indoor_cycling", "virtual_ride"}
@@ -45,16 +44,23 @@ def is_outdoor_ride(activity):
     return cycling and key not in NOT_OUTDOORS and activity.get("hasPolyline") is not False
 
 
-def _activities(client, full):
+def is_favorite(activity):
+    # the API is asked for favourites only; this covers it ignoring the filter
+    return activity.get("favorite", activity.get("isFavorite")) is not False
+
+
+def _favorites(client):
     result = []
     for _ in range(MAX_PAGES):
-        page = client.search_activities(start=len(result), limit=PAGE_SIZE)
-        # anything unexpected must not be read as "every ride was deleted"
+        # the library's search_activities() has no favourite filter
+        page = client.get("/activitylist-service/activities/search/activities",
+                          params={"start": len(result), "limit": PAGE_SIZE, "favorite": 1})
+        # anything unexpected must not be read as "every ride was removed"
         if not isinstance(page, list):
             raise ValueError("unexpected activity list")
-        result.extend(page)
-        if not page or not full:
+        if not page:
             return result
+        result.extend(page)
     raise ValueError("too many activity pages")
 
 
@@ -114,16 +120,13 @@ def _remove_missing(store, present):
     write_json(memory, sorted(missing))
 
 
-def sync(client, store, pause=time.sleep, now=time.time):
-    """Newest rides first. Only a listing of the whole history can tell what was removed."""
-    full_file = store.data_dir / "last_full_sync.json"
-    full = now() - read_json(full_file, 0) >= FULL_EVERY_S
-    activities = _activities(client, full)
+def sync(client, store, pause=time.sleep):
+    activities = _favorites(client)
     download = Downloader(pause)
     trackless_file = store.data_dir / "trackless.json"
     trackless = set(read_json(trackless_file, []))
     present, added, skipped = set(), 0, 0
-    for activity in filter(is_outdoor_ride, activities):
+    for activity in filter(is_outdoor_ride, filter(is_favorite, activities)):
         route_id = public_id(store, activity["activityId"])
         present.add(route_id)
         day = (activity.get("startTimeLocal") or "")[:10]
@@ -144,8 +147,6 @@ def sync(client, store, pause=time.sleep, now=time.time):
             skipped += 1
             trackless.add(route_id)
             write_json(trackless_file, sorted(trackless))
-    if full:
-        _remove_missing(store, present)
-        write_json(full_file, now())
+    _remove_missing(store, present)
     # counts only: names and positions stay out of the logs
     log.info("sync done: %d rides, %d new, %d skipped", len(present), added, skipped)

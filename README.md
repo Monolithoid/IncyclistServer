@@ -1,9 +1,9 @@
 # IncyclistServer
 
-Self-hosted route server for Incyclist, fed from Garmin Connect: all your outdoor bike rides,
-however old. A ride shows up a few minutes after your watch or bike computer has
-synced it (checked every `SYNC_MINUTES`, default 15), next time Incyclist loads its routes.
-A ride removed from Garmin is erased within half a day.
+Self-hosted route server for Incyclist, fed from Garmin Connect: the outdoor bike rides you
+marked as favourite there, however old. A ride shows up a few minutes after you mark it as
+favourite (checked every `SYNC_MINUTES`, default 15), next time Incyclist loads its routes.
+Remove the favourite (or the ride) and it is erased from the server about half an hour later.
 
 **Everything the server holds is public**: the API has no authentication, because
 Incyclist sends none.
