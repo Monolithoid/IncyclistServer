@@ -1,7 +1,6 @@
 """Every track here is made up."""
 import io
 import zipfile
-from datetime import date
 
 import pytest
 from garmin_personal_api import HttpError
@@ -44,7 +43,7 @@ class FakeGarmin:
         ]
         self.downloads = []
 
-    def search_activities(self, start, limit, start_date, end_date):
+    def search_activities(self, start, limit):
         return self.activities[start:start + 2]  # a short page is not the last one
 
     def download_activity(self, activity_id):
@@ -52,8 +51,9 @@ class FakeGarmin:
         return zipped()
 
 
-def run(client, store):
-    sync(client, store, pause=lambda _: None, today=date(2026, 6, 1))
+def run(client, store, hours=[0]):
+    hours[0] += 7  # far enough apart for each run to list the whole history
+    sync(client, store, pause=lambda _: None, now=lambda: hours[0] * 3600)
 
 
 def ride(store, number=2):
@@ -165,3 +165,18 @@ def test_backs_off_after_errors_and_waits_between_runs(tmp_path, caplog):
     attempt(False, key="renewed")  # not held back by the old key's failures
     assert read_state(tmp_path)["failures"] == 0
     assert "secret-response" not in caplog.text
+
+
+def test_between_full_syncs_only_the_newest_page_is_read(tmp_path):
+    client, store, pages = FakeGarmin(), Store(tmp_path), []
+    listing = client.search_activities
+    client.search_activities = lambda start, limit: pages.append(start) or listing(start, limit)
+
+    sync(client, store, pause=lambda _: None, now=lambda: 100_000)
+    assert pages == [0, 2, 3]
+    pages.clear()
+    client.activities = []
+    for minutes in (15, 30):
+        sync(client, store, pause=lambda _: None, now=lambda: 100_000 + minutes * 60)
+    assert pages == [0, 0]
+    assert not store.get(ride(store)).get("isDeleted")  # a single page proves nothing

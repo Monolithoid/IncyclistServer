@@ -6,7 +6,6 @@ import os
 import secrets
 import time
 import zipfile
-from datetime import date, timedelta
 from pathlib import Path
 
 import fitdecode
@@ -18,10 +17,10 @@ from .store import read_json, write_json
 log = logging.getLogger(__name__)
 
 RIDE_PREFIX = "garmin-a"
-HISTORY_DAYS = 365
+FULL_EVERY_S = 6 * 3600  # the whole history is listed this often, the newest page otherwise
 PAUSE_S = 1.0  # between downloads, to stay far from Garmin's rate limit
 PAGE_SIZE = 99
-MAX_PAGES = 100
+MAX_PAGES = 500
 CYCLING_TYPE_ID = 2
 MAX_FAILURES_IN_A_ROW = 3
 NOT_OUTDOORS = {"indoor_cycling", "virtual_ride"}
@@ -46,17 +45,16 @@ def is_outdoor_ride(activity):
     return cycling and key not in NOT_OUTDOORS and activity.get("hasPolyline") is not False
 
 
-def _activities(client, start, end):
+def _activities(client, full):
     result = []
     for _ in range(MAX_PAGES):
-        page = client.search_activities(start=len(result), limit=PAGE_SIZE,
-                                        start_date=start, end_date=end)
+        page = client.search_activities(start=len(result), limit=PAGE_SIZE)
         # anything unexpected must not be read as "every ride was deleted"
         if not isinstance(page, list):
             raise ValueError("unexpected activity list")
-        if not page:
-            return result
         result.extend(page)
+        if not page or not full:
+            return result
     raise ValueError("too many activity pages")
 
 
@@ -116,10 +114,11 @@ def _remove_missing(store, present):
     write_json(memory, sorted(missing))
 
 
-def sync(client, store, pause=time.sleep, today=None):
-    today = today or date.today()
-    # one day of margin: the API filters on local dates
-    activities = _activities(client, today - timedelta(days=HISTORY_DAYS), today + timedelta(days=1))
+def sync(client, store, pause=time.sleep, now=time.time):
+    """Newest rides first. Only a listing of the whole history can tell what was removed."""
+    full_file = store.data_dir / "last_full_sync.json"
+    full = now() - read_json(full_file, 0) >= FULL_EVERY_S
+    activities = _activities(client, full)
     download = Downloader(pause)
     trackless_file = store.data_dir / "trackless.json"
     trackless = set(read_json(trackless_file, []))
@@ -145,6 +144,8 @@ def sync(client, store, pause=time.sleep, today=None):
             skipped += 1
             trackless.add(route_id)
             write_json(trackless_file, sorted(trackless))
-    _remove_missing(store, present)
+    if full:
+        _remove_missing(store, present)
+        write_json(full_file, now())
     # counts only: names and positions stay out of the logs
     log.info("sync done: %d rides, %d new, %d skipped", len(present), added, skipped)

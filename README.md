@@ -1,8 +1,9 @@
 # IncyclistServer
 
-Self-hosted route server for Incyclist, fed from Garmin Connect: your outdoor bike rides of
-the last 12 months. A ride shows up a few minutes after your watch or bike computer has
+Self-hosted route server for Incyclist, fed from Garmin Connect: all your outdoor bike rides,
+however old. A ride shows up a few minutes after your watch or bike computer has
 synced it (checked every `SYNC_MINUTES`, default 15), next time Incyclist loads its routes.
+A ride removed from Garmin is erased within half a day.
 
 **Everything the server holds is public**: the API has no authentication, because
 Incyclist sends none.
@@ -24,8 +25,6 @@ port). Then in Incyclist: Settings > Routes > add a route server, with that addr
 Data lives in a named volume. To keep it in a host folder instead, create the folder,
 give it to the container user (`chown 10001 <folder>`) and set `DATA_PATH` to its
 absolute path.
-
-A course or ride removed from Garmin is erased after two synchronisations have missed it.
 
 ## Connect to Garmin
 
