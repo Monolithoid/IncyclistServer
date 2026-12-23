@@ -45,3 +45,7 @@ like the others. With `DATA_PATH`, that is `<DATA_PATH>/import/`; with the named
 
 To try the server without Garmin, set `DEMO_ROUTE=true` (a made-up loop). Any new `ports:` or `network_mode: host`
 must be declared in `.exposed-ports.allow` with its reason.
+
+## License
+
+[MIT](LICENSE)
